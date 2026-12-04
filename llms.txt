@@ -32,6 +32,7 @@ A collection of MIT-licensed, client-side web tools by Polina "Aura" N. and Juli
 - [Countdown Timer](https://jnechaevsky.github.io/utilities/timer/) sets a countdown, starts or pauses it, and adjusts the time with presets or manual input.
 - [Deposit Calculator](https://jnechaevsky.github.io/utilities/calc-deposits/) estimates returns on ruble-denominated deposits from principal amount, interest rate, and term.
 - [DOCX Unprotector](https://jnechaevsky.github.io/utilities/docx-unprotector/) removes editing restrictions from .docx files, including password protection.
+- [Gender Markup for Names](https://jnechaevsky.github.io/utilities/gender-markup/) detects and tags gender in full-name lists, covering names common across the former USSR.
 - [Hex / Dec Converter](https://jnechaevsky.github.io/utilities/hex-to-dec/) converts hexadecimal values to decimal and back.
 - [Image and PDF Compressor](https://jnechaevsky.github.io/utilities/image-compressor/) reduces the file size of PNG, JPG, and PDF files.
 - [Non-Cyrillic Checker](https://jnechaevsky.github.io/utilities/noncyr-check/) highlights and fixes Latin letters mixed into Russian full-name lists, ensuring clean Cyrillic-only formatting.

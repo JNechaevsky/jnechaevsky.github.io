@@ -2648,3 +2648,16 @@ html.light-theme .progress-bar-container {
         min-height: 1.6em;
     }
 }
+
+/* ==========================================================================
+   Text Inputs
+   ========================================================================== */
+
+textarea,
+#text-input,
+#txtResult,
+.converter-input,
+.converter-output,
+.code-area {
+    border-radius: 0;
+}

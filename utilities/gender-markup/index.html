@@ -1,0 +1,561 @@
+
+<!--
+  MIT License
+
+  Copyright (c) 2026 Polina "Aura" N.
+  Copyright (c) 2026 Julia Nechaevskaya
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Маркировка пола по ФИО</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <link rel="stylesheet" href="../../assets/css/styles.css">
+
+  <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+
+  <!-- Theme Toggle Script (must be in head to prevent FOUC) -->
+  <script src="../../assets/js/theme-toggle.js"></script>
+</head>
+<body>
+  <div class="container">
+  <section class="tool-panel">
+    <div class="tool-header">
+      <a class="back-button" href="../../utilities.html#utilities" aria-label="Back" title="Back" onclick="if (history.length > 1) { history.back(); } else { location.href = this.href; } return false;"></a>
+      <h2>Маркировка пола по ФИО</h2>
+      <button id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle light/dark theme">🌙</button>
+    </div>
+
+    <div class="gender-columns">
+      <div class="gender-col gender-col-input">
+        <label class="gender-label" for="text-input">Вставьте ФИО</label>
+        <div class="gender-field">
+          <div class="gender-gutter" aria-hidden="true"><div class="gender-gutter-inner" id="gutter-input"></div></div>
+          <textarea id="text-input" data-gutter="gutter-input" wrap="off" spellcheck="false"
+            placeholder="Иванов Иван Иванович&#10;Петрова Анна Петровна&#10;..."></textarea>
+        </div>
+      </div>
+      <div class="gender-col gender-col-output">
+        <label class="gender-label" for="output">Пол</label>
+        <div class="gender-field">
+          <div class="gender-gutter" aria-hidden="true"><div class="gender-gutter-inner" id="gutter-output"></div></div>
+          <textarea id="output" data-gutter="gutter-output" wrap="off" readonly spellcheck="false"
+            placeholder="—"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="gender-button-row">
+      <button id="gender-apply-btn" onclick="applyGender()">Сформировать</button>
+      <button id="gender-copy-btn" onclick="copyResult()" disabled>Скопировать</button>
+      <button id="gender-clear-btn" onclick="clearAll()">Очистить</button>
+      <span class="status" id="status-msg"></span>
+    </div>
+  </section>
+  </div>
+
+  <script>
+    // [PN] Пол определяется по отчеству, а если его нет - по имени (второму
+    // слову строки). Всё, что не опознано, считается мужским.
+    // «кызы»/«кзы» - азербайджанское и среднеазиатское «дочь», сразу женский.
+    const FEMALE_PATRONYMIC = /((ов|ев|ич)на|кызы|кзы|гызы)$/;
+    const MALE_PATRONYMIC = /(ович|евич|ьевич|ич|оглы|улы)$/;
+
+    // [PN] Женские имена в русском написании, сгруппированные по регионам
+    // бывшего СССР: оттуда чаще всего и приходят такие списки. Имена записаны
+    // строчными, «ё» сравнивается как «е» в normalize().
+    const FEMALE_NAMES_BY_REGION = [].concat(
+      // Русские и общеславянские
+      `агата аглая аграфена аделина алевтина алена александра алина алиса алла
+       алсу альбина амина анастасия ангелина анжела анжелика анна антонида
+       антонина анфиса аполлинария ариадна арина ася белла валентина валерия
+       варвара василиса вера вероника виктория виолетта влада владислава
+       всеслава галина глафира дарья диана дина ева евангелина евгения евдокия
+       екатерина елена елизавета епистиния есения ефросинья жанна зарина зинаида
+       злата зоя иванна изабелла изольда илона инга инна инесса ирина ия
+       капитолина карина кира клавдия клара кристина ксения лада лариса лена
+       лиана лидия лилия лина лия лолита любовь людмила магдалина майя
+       маргарита марианна марина мария марта матрена мила милана милена мира
+       мирослава мирра мия надежда наталия наталья наташа нелли ника нина
+       новелла нонна оливия ольга полина прасковья рада раиса регина рената
+       римма роза руфина сабина светлана серафима снежана софия софья стелла
+       стефания таисия тамара татьяна ульяна фаина флора фрида эвелина
+       элеонора элиза элина эллина эльвира эльза эльмира эмилия эмма юлиана
+       юлия юнона ядвига яна ярослава`,
+      // Украинские и белорусские формы в русском написании
+      `богдана виталина ганна дарина зоряна леся надия олеся оляна оксана
+       роксолана руслана соломия христина юстина ярина`,
+      // Татарские, башкирские, чувашские
+      `айгуль айсылу альмира альфия алия азалия аниса венера гузель гуля
+       гульдар гульжан гульзада гульзира гульмира гульназ гульнара гульнур
+       гульсара гульсина гульсум гульфия гульшат гульчачак диляра динара
+       джамиля замира зиля зульфия зухра ильзира ильнара ильсияр камиля лейсан
+       марьям миляуша наиля нафиса нурия нурзия рамиля рания рауза раушания
+       резеда розалия рузалия румия сабира сания суфия танзиля фания фарида
+       флюра халида чулпан эльза энже юлдуз язгуль`,
+      // Казахские, киргизские
+      `айжан айнагуль акбота акмарал алтын арайлым аружан асель бактыгуль балжан
+       гаухар дана данагуль жулдыз индира каныкей куляш куралай кундуз ляззат
+       мадина майра малика марал меруерт молдир мээрим назерке назгуль нурайым
+       нургуль перизат раушан салтанат сауле сымбат томирис улжан фариза шолпан`,
+      // Узбекские, таджикские, туркменские
+      `азиза анора барно гулноза гульнора дилноза дилором зебо зулайхо ирода
+       камола лола мафтуна махбуба мехрангез мехринисо мохира мунира наргис
+       нилуфар нодира озода ойдин робия рухшона сабрина саодат севара ситора
+       умида фарзона феруза фируза хилола хуршида шахноза заррина
+       айна айсолтан бахар гульзар гульнабат майса марал махри мерджен набат
+       огульнабат оразгуль сона энегуль`,
+      // Азербайджанские
+      `айгюн айсель аида гюльнар гюнай гюнель джейран лала лейла мехрибан наргиз
+       нармин нигяр севда севиль севиндж самира тарана ульвия фидан хадиджа
+       хатира хаяла шабнам шахла эсмира`,
+      // Армянские
+      `анаит ануш армине астхик вардуи гаяне ерануи заруи карине лилит лусине
+       манушак мариам марине наира нарине рипсиме сирануш сусанна шушан`,
+      // Грузинские
+      `кетеван лали лика маквала манана медея нана натела нино русудан саломе
+       софо тинатин хатуна этери`,
+      // Молдавские и прибалтийские
+      `аурика виорика георгета дорина каталина корина луминица михаела роксана
+       санда сильвия сорина флорика
+       айя астрида дайна даля зита илзе лайма лига мара раса санта сандра
+       юрате эдита`,
+      // Еврейские, распространённые в СССР
+      `бейла блюма гитл дебора лея малка рахиль ревекка рива сара хая циля
+       шейна эстер`,
+      // Дополнения из больших списков ФИО: каждое имя встретилось
+      // минимум дважды и всегда с женским отчеством
+      `абидат августина аделия аделя аза аиша айганым айда айжана айлана айнура
+       айслу айталина айша айшат аксана алдынай алеся алие алиме альвина
+       альфина альфира аляна амелия аминат аминет анара анета ани арюна асия
+       асият ашат аяна барият баярма бибигуль бэла бэлла вагидат валима
+       василина василя вилена вита виталия владлена галия гоар гузалия гузелия
+       гузэль гулия гульгена гульзифа гульназира гульсасак гульфина гульфира
+       гэрэлма гюзель гюльназ далия дамира дания дарима дария дарьяна джанна
+       джульета джульетта дилара диля долаана дулма жанара жанета жаннета
+       жарадат заира залина залия зара зарема зарета зарима зарифа земфира
+       зимфира зинфира зифа зулета зульфира зурида иветта ида илиана илина
+       ильвира ильмира ильсия илюза илюся иман инара ираида ирма камила камилла
+       каринэ каролина катерина катрин крестина лана ландыш лаура лейля ление
+       лениза ленура лианна лида лиза лилиана лиля линара линда лира лора луиза
+       люсена люся люция ляйсан макка марем маржанат мариана марита мариям
+       марьяна махаббат минзаля моника нажия назиля назира наида нане наринэ
+       насима нафисат нелля неля нуриет оюна паризат патимат петимат пятимат
+       радимхан радмила разиля разина райля райхан раксана расима рафиля рашида
+       рая ригина ризида рима рина рита рузалина рузана рузанна рузиля рукият
+       руфия рушана саида сакинат салима сапият саргылана сатаней сатеник саяна
+       станислава сусана сюзанна таисья тайгана тамила тансылу танчулпан
+       таслима тереза туяна туяра файруза фануза фаризат фатима фатимат фаурия
+       фердаус фериде фирюза флюза хава хадижат халимат хяди чимис чойгана
+       шаура шахризат эдае элла эльвина эльзара эльнара эндже эрика эсет янина`,
+      // Добавлено после сверки с полными списками ФИО
+      `айдана анселла ария аруна афад валия виола вусала гина даниела зейнаб ляман мая наила насилхан офелия парвана рамета рехам сараа сарвиназ сумайя таншолпан фамила фэй хадия хуэйин эльгуна`
+    );
+
+    const FEMALE_GIVENNAMES = new Set(
+      FEMALE_NAMES_BY_REGION.join(' ').split(/\s+/).filter(Boolean).map(normalize)
+    );
+
+    // [PN] Результат храним отдельно: он же уходит в буфер обмена при копировании.
+    let lastResult = null;
+
+    function normalize(str) {
+      return str.toLowerCase().replace(/ё/g, 'е').trim();
+    }
+
+    function lineGender(line) {
+      const tokens = line.trim().split(/\s+/);
+      const last = normalize(tokens[tokens.length - 1]);
+
+      // [PN] Отчество - последнее слово. Если оно на месте, имя стоит прямо
+      // перед ним: это спасает записи с двойной фамилией («де Йонге Дарья
+      // Сергеевна»), где второе слово - не имя.
+      const hasPatronymic = tokens.length >= 2
+        && (FEMALE_PATRONYMIC.test(last) || MALE_PATRONYMIC.test(last));
+      const name = hasPatronymic ? tokens[tokens.length - 2] : (tokens[1] || tokens[0]);
+
+      // [PN] Отчество надёжнее имени: оно снимает споры там, где имя пишется
+      // одинаково в разных культурах (или случайно совпало со списком).
+      if (hasPatronymic) {
+        return FEMALE_PATRONYMIC.test(last) ? 'Женский' : 'Мужской';
+      }
+      if (FEMALE_GIVENNAMES.has(normalize(name))) {
+        return 'Женский';
+      }
+      return 'Мужской';
+    }
+
+    // [PN] Перерисовка нумерации: число строк берём по переводам строки,
+    // пустое поле всё равно показывает «1».
+    function paintGutter(textarea) {
+      const gutter = document.getElementById(textarea.dataset.gutter);
+      if (!gutter) {
+        return;
+      }
+      const count = Math.max(1, textarea.value.split('\n').length);
+      gutter.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
+      moveGutter(textarea);
+    }
+
+    // [PN] При прокрутке номера не пересобираем - только сдвигаем слой.
+    function moveGutter(textarea) {
+      const gutter = document.getElementById(textarea.dataset.gutter);
+      if (gutter) {
+        gutter.style.transform = `translateY(${-textarea.scrollTop}px)`;
+      }
+    }
+
+    function applyGender() {
+      const input = document.getElementById('text-input');
+      const output = document.getElementById('output');
+      const status = document.getElementById('status-msg');
+      const copyBtn = document.getElementById('gender-copy-btn');
+
+      status.className = 'status';
+      status.textContent = '';
+
+      // [PN] Строки обрабатываем по одной, пустые сохраняем - иначе поедет
+      // построчное соответствие колонок. Хвост после таба отбрасываем.
+      const lines = input.value.split(/\r?\n/).map(line => line.replace(/\t.*$/, '').trimEnd());
+
+      if (!lines.some(line => line.trim() !== '')) {
+        output.value = '';
+        paintGutter(output);
+        copyBtn.disabled = true;
+        lastResult = null;
+        status.textContent = 'Нет данных';
+        status.classList.add('error');
+        return;
+      }
+
+      let male = 0;
+      let female = 0;
+
+      const genders = lines.map(line => {
+        if (line.trim() === '') {
+          return '';
+        }
+        const gender = lineGender(line);
+        if (gender === 'Женский') {
+          female++;
+        } else {
+          male++;
+        }
+        return gender;
+      });
+
+      output.value = genders.join('\n');
+      paintGutter(output);
+
+      // [PN] В буфер уходит только столбец пола. Пустые строки сохраняем,
+      // чтобы при вставке в таблицу значения легли напротив своих ФИО.
+      lastResult = genders.join('\n');
+
+      copyBtn.disabled = false;
+      status.textContent = `Мужчин: ${male} · Женщин: ${female}`;
+      status.classList.add('ok');
+
+      output.scrollTop = input.scrollTop;
+    }
+
+    function copyResult() {
+      const status = document.getElementById('status-msg');
+      if (!lastResult) {
+        return;
+      }
+
+      navigator.clipboard.writeText(lastResult).then(() => {
+        status.className = 'status ok';
+        status.textContent = 'Скопировано: только пол';
+      }).catch(() => {
+        status.className = 'status error';
+        status.textContent = 'Не удалось скопировать';
+      });
+    }
+
+    function clearAll() {
+      const status = document.getElementById('status-msg');
+      const input = document.getElementById('text-input');
+      const output = document.getElementById('output');
+      input.value = '';
+      output.value = '';
+      paintGutter(input);
+      paintGutter(output);
+      document.getElementById('gender-copy-btn').disabled = true;
+      lastResult = null;
+      status.textContent = '';
+      status.className = 'status';
+      document.getElementById('text-input').focus();
+    }
+
+    // [PN] Синхронизация прокрутки в обе стороны, чтобы строки ФИО и пола
+    // не разъезжались, с какой бы колонки ни крутили. Флаг syncing гасит
+    // встречные события: присваивание scrollTop само по себе шлёт scroll.
+    document.addEventListener('DOMContentLoaded', () => {
+      const input = document.getElementById('text-input');
+      const output = document.getElementById('output');
+      let syncing = false;
+
+      function sync(from, to) {
+        if (syncing) {
+          return;
+        }
+        syncing = true;
+        to.scrollTop = from.scrollTop;
+        to.scrollLeft = from.scrollLeft;
+        moveGutter(input);
+        moveGutter(output);
+        syncing = false;
+      }
+
+      input.addEventListener('scroll', () => sync(input, output));
+      output.addEventListener('scroll', () => sync(output, input));
+
+      // [PN] Номера пересчитываются и при вводе, и при вставке списка.
+      input.addEventListener('input', () => paintGutter(input));
+
+      paintGutter(input);
+      paintGutter(output);
+    });
+  </script>
+
+  <style>
+    .gender-columns {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .gender-col {
+      display: flex;
+      flex-direction: column;
+      /* [PN] Отступ как у панелей Allman Formatter. */
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .gender-col-input {
+      flex: 0 0 60%;
+    }
+
+    .gender-col-output {
+      flex: 1 1 auto;
+    }
+
+    /* [PN] Оформление как у «Input code / Formatted result» в Allman Formatter. */
+    .gender-label {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* [PN] Нумерация строк - отдельный слой поверх поля, а не текст внутри
+       textarea: иначе номера попали бы в выделение и в буфер обмена. */
+    .gender-field {
+      position: relative;
+    }
+
+    .gender-gutter {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 42px;
+      box-sizing: border-box;
+      padding: 12px 8px 12px 0;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-right: none;
+      border-radius: 0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      /* [PN] Ровно строка текста: 14px × 1.5. Иначе номера уедут от строк. */
+      line-height: 21px;
+      text-align: right;
+      white-space: pre;
+      color: var(--input_tip);
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    /* [PN] Подсветка при фокусе: жёлоб рисует свои верх, лево и низ, поэтому
+       без этого правила рамка оставалась двухцветной. */
+    .gender-field:focus-within .gender-gutter {
+      border-color: var(--accent);
+    }
+
+    /* [PN] Двигаем только этот слой. Если трансформировать сам .gender-gutter,
+       он вместе с рамкой и обрезкой уезжает из поля и налезает на страницу. */
+    .gender-gutter-inner {
+      will-change: transform;
+    }
+
+    /* [PN] Одинаковый шрифт и межстрочный интервал в обеих колонках:
+       только так строки пола стоят напротив своих ФИО. */
+    /* [PN] Высоту задаём обеим колонкам и не даём тянуть их порознь:
+       иначе строки пола уедут относительно ФИО. */
+    #text-input,
+    #output {
+      width: 100%;
+      box-sizing: border-box;
+      height: 420px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      /* [PN] display:block обязателен. Как inline-block поле оставляет под собой
+         зазор базовой линии ~7px, и жёлоб с номерами становится выше поля. */
+      display: block;
+      /* [PN] Слева оставляем место под нумерацию строк. */
+      padding: 12px 12px 12px 54px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: none;
+      outline: none;
+      white-space: pre;
+      overflow: auto;
+      transition: border-color 0.2s;
+    }
+
+    /* [PN] Подсветка при фокусе для обоих полей: в общем стиле она задана
+       только для #text-input, поэтому правое поле оставалось без рамки. */
+    #text-input:focus,
+    #output:focus {
+      border-color: var(--accent);
+    }
+
+    #text-input::placeholder,
+    #output::placeholder {
+      color: var(--input_tip);
+    }
+
+    #output {
+      color: var(--muted);
+      cursor: default;
+    }
+
+    /* [PN] Полоса прокрутки внутри поля. В styles.css задан scrollbar-color,
+       он наследуется и в Chrome отменяет ::-webkit-scrollbar, поэтому цвета
+       полосы задаём прямо здесь - через переменные активной темы. */
+    #text-input,
+    #output {
+      scrollbar-color: var(--accent) var(--bg-card);
+      scrollbar-width: auto;
+    }
+
+    .gender-button-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      /* margin-top: 16px; */
+      flex-wrap: wrap;
+    }
+
+    /* [PN] Счётчик стоит по центру колонки «Пол», а не сразу за кнопками.
+       Центр правой колонки = 60% левой + зазор 16px → 80% + 8px.
+       Включается только на широком окне: на средней ширине подпись наехала бы
+       на кнопки, там она остаётся в потоке, сразу за ними. */
+    @media (min-width: 900px) {
+      .gender-button-row .status {
+        position: absolute;
+        left: calc(80% + 8px);
+        top: 50%;
+        transform: translate(-50%, -50%);
+        white-space: nowrap;
+        pointer-events: none;
+      }
+    }
+
+    #gender-apply-btn,
+    #gender-copy-btn,
+    #gender-clear-btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: background 0.16s ease, opacity 0.16s ease;
+    }
+
+    #gender-apply-btn,
+    #gender-copy-btn {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    #gender-apply-btn:hover,
+    #gender-copy-btn:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    #gender-clear-btn {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    #gender-clear-btn:hover {
+      background: var(--border);
+    }
+
+    #gender-copy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* [PN] Зелёный как у таймера: на тёмной теме светлый, на светлой - тёмный,
+       иначе счётчик не читается на фоне карточки. */
+    .status.ok {
+      color: #5affa4;
+    }
+
+    .light-theme .status.ok {
+      color: #2e7d32;
+    }
+
+    @media (max-width: 720px) {
+      .gender-columns {
+        flex-direction: column;
+      }
+
+      .gender-col-input,
+      .gender-col-output {
+        flex: 1 1 100%;
+      }
+
+      #text-input,
+      #output {
+        height: 240px;
+      }
+    }
+  </style>
+
+  <!-- Save selected theme -->
+  <script src="../../assets/js/theme-save.js"></script>
+
+</body>
+</html>
