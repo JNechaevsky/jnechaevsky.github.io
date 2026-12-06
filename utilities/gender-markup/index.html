@@ -1,4 +1,3 @@
-
 <!--
   MIT License
 
@@ -52,24 +51,33 @@
         <label class="gender-label" for="text-input">Вставьте ФИО</label>
         <div class="gender-field">
           <div class="gender-gutter" aria-hidden="true"><div class="gender-gutter-inner" id="gutter-input"></div></div>
-          <textarea id="text-input" data-gutter="gutter-input" wrap="off" spellcheck="false"
+          <textarea id="text-input" data-gutter="gutter-input" data-mark="mark-input-inner" wrap="off" spellcheck="false"
             placeholder="Иванов Иван Иванович&#10;Петрова Анна Петровна&#10;..."></textarea>
+          <!-- [PN] Слой подсветки ошибок: в textarea отдельный символ не покрасить,
+               поэтому текст поля делаем прозрачным, а рисуем его здесь. -->
+          <div class="gender-mark" aria-hidden="true"><div class="gender-mark-inner" id="mark-input-inner"></div></div>
         </div>
       </div>
       <div class="gender-col gender-col-output">
-        <label class="gender-label" for="output">Пол</label>
+        <span class="gender-label" id="output-label">Пол</span>
         <div class="gender-field">
           <div class="gender-gutter" aria-hidden="true"><div class="gender-gutter-inner" id="gutter-output"></div></div>
-          <textarea id="output" data-gutter="gutter-output" wrap="off" readonly spellcheck="false"
-            placeholder="—"></textarea>
+          <!-- [PN] Не textarea: только по строкам в div можно покрасить каждую своим цветом.
+               Текст для буфера обмена по-прежнему собирается в lastResult. -->
+          <div id="output" data-gutter="gutter-output" role="textbox" aria-multiline="true"
+            aria-readonly="true" aria-labelledby="output-label" tabindex="0"></div>
         </div>
       </div>
     </div>
 
     <div class="gender-button-row">
-      <button id="gender-apply-btn" onclick="applyGender()">Сформировать</button>
+      <button id="gender-apply-btn" onclick="applyGender()">Определить</button>
       <button id="gender-copy-btn" onclick="copyResult()" disabled>Скопировать</button>
       <button id="gender-clear-btn" onclick="clearAll()">Очистить</button>
+      <!-- [PN] Подсветка только для глаза: на вывод и на буфер обмена не влияет. -->
+      <label class="option-label" title="Подсветить пол цветом">
+        <input type="checkbox" id="gender-color-chk" checked>Цвет
+      </label>
       <span class="status" id="status-msg"></span>
     </div>
   </section>
@@ -206,24 +214,120 @@
       return 'Мужской';
     }
 
-    // [PN] Перерисовка нумерации: число строк берём по переводам строки,
-    // пустое поле всё равно показывает «1».
-    function paintGutter(textarea) {
-      const gutter = document.getElementById(textarea.dataset.gutter);
+    // [PN] У поля вывода теперь div, а не textarea: значение живёт в строках
+    // .gender-line. Пустое поле всё равно показывает «1».
+    function lineCountOf(field) {
+      if (field.tagName === 'TEXTAREA') {
+        return field.value.split('\n').length;
+      }
+      return field.childElementCount;
+    }
+
+    // [PN] Перерисовка нумерации.
+    function paintGutter(field) {
+      const gutter = document.getElementById(field.dataset.gutter);
       if (!gutter) {
         return;
       }
-      const count = Math.max(1, textarea.value.split('\n').length);
+      const count = Math.max(1, lineCountOf(field));
       gutter.textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n');
-      moveGutter(textarea);
+      moveGutter(field);
     }
 
     // [PN] При прокрутке номера не пересобираем - только сдвигаем слой.
-    function moveGutter(textarea) {
-      const gutter = document.getElementById(textarea.dataset.gutter);
+    function moveGutter(field) {
+      const gutter = document.getElementById(field.dataset.gutter);
       if (gutter) {
-        gutter.style.transform = `translateY(${-textarea.scrollTop}px)`;
+        gutter.style.transform = `translateY(${-field.scrollTop}px)`;
       }
+      moveMark(field);
+    }
+
+    // [PN] Слой подсветки едет вместе с текстом: он не часть textarea.
+    function moveMark(field) {
+      const inner = field.dataset.mark && document.getElementById(field.dataset.mark);
+      if (inner) {
+        inner.style.transform = `translate(${-field.scrollLeft}px, ${-field.scrollTop}px)`;
+      }
+    }
+
+    // [PN] Проверка символов в духе noncyr-check, но под ФИО: буквы только
+    // кириллические (в списках встречаются татарские, украинские, белорусские),
+    // плюс пробел, дефисы и апостроф. Цифры, латиница и пунктуация - ошибка.
+    const NAME_CHAR = /[\p{Script=Cyrillic}\p{M}\s'’\u02BC\-\u2010-\u2015\u2212]/u;
+
+    // [PN] Раскладываем строку на обычный текст и красные вставки. Заодно
+    // сообщаем, была ли ошибка: по этой отметке красим строку в столбце пола.
+    function appendMarked(fragment, line) {
+      let clean = '';
+      let hasBad = false;
+
+      for (const char of line) {
+        if (NAME_CHAR.test(char)) {
+          clean += char;
+          continue;
+        }
+        hasBad = true;
+        if (clean) {
+          fragment.append(clean);
+          clean = '';
+        }
+        const bad = document.createElement('span');
+        bad.className = 'bad-char';
+        bad.textContent = char;
+        fragment.append(bad);
+      }
+
+      if (clean) {
+        fragment.append(clean);
+      }
+
+      return hasBad;
+    }
+
+    // [PN] Перерисовка слоя подсветки. Возвращает отметки по строкам - их же
+    // использует столбец пола, чтобы красными стали ровно те же строки.
+    function renderMarks() {
+      const input = document.getElementById('text-input');
+      const inner = document.getElementById('mark-input-inner');
+      const lines = input.value.split(/\r?\n/);
+      const fragment = document.createDocumentFragment();
+      const badFlags = [];
+
+      lines.forEach((line, index) => {
+        badFlags.push(appendMarked(fragment, line));
+        if (index < lines.length - 1) {
+          fragment.append('\n');
+        }
+      });
+
+      inner.replaceChildren(fragment);
+      input.classList.add('marked');
+      moveGutter(input);
+      return badFlags;
+    }
+
+    // [PN] Вывод собираем по строкам, чтобы каждую можно было покрасить: в textarea
+    // цвет задаётся только на всё поле сразу. Пустые строки - тоже строки, иначе
+    // построчное соответствие с ФИО поедет.
+    function renderOutput(genders, badFlags) {
+      const output = document.getElementById('output');
+      const rows = genders.map((gender, index) => {
+        const row = document.createElement('div');
+        row.className = 'gender-line';
+        if (gender === 'Женский') {
+          row.classList.add('female');
+        } else if (gender === 'Мужской') {
+          row.classList.add('male');
+        }
+        if (badFlags && badFlags[index]) {
+          row.classList.add('invalid');
+        }
+        row.textContent = gender;
+        return row;
+      });
+      output.replaceChildren(...rows);
+      paintGutter(output);
     }
 
     function applyGender() {
@@ -239,9 +343,11 @@
       // построчное соответствие колонок. Хвост после таба отбрасываем.
       const lines = input.value.split(/\r?\n/).map(line => line.replace(/\t.*$/, '').trimEnd());
 
+      // [PN] Заодно обновляем подсветку и получаем отметки ошибок по строкам.
+      const badFlags = renderMarks();
+
       if (!lines.some(line => line.trim() !== '')) {
-        output.value = '';
-        paintGutter(output);
+        renderOutput([]);
         copyBtn.disabled = true;
         lastResult = null;
         status.textContent = 'Нет данных';
@@ -265,8 +371,7 @@
         return gender;
       });
 
-      output.value = genders.join('\n');
-      paintGutter(output);
+      renderOutput(genders, badFlags);
 
       // [PN] В буфер уходит только столбец пола. Пустые строки сохраняем,
       // чтобы при вставке в таблицу значения легли напротив своих ФИО.
@@ -287,7 +392,7 @@
 
       navigator.clipboard.writeText(lastResult).then(() => {
         status.className = 'status ok';
-        status.textContent = 'Скопировано: только пол';
+        status.textContent = 'Результаты скопированы';
       }).catch(() => {
         status.className = 'status error';
         status.textContent = 'Не удалось скопировать';
@@ -297,11 +402,10 @@
     function clearAll() {
       const status = document.getElementById('status-msg');
       const input = document.getElementById('text-input');
-      const output = document.getElementById('output');
       input.value = '';
-      output.value = '';
+      renderMarks();
+      renderOutput([]);
       paintGutter(input);
-      paintGutter(output);
       document.getElementById('gender-copy-btn').disabled = true;
       lastResult = null;
       status.textContent = '';
@@ -315,7 +419,17 @@
     document.addEventListener('DOMContentLoaded', () => {
       const input = document.getElementById('text-input');
       const output = document.getElementById('output');
+      const colorChk = document.getElementById('gender-color-chk');
       let syncing = false;
+
+      // [PN] Галочка «Цвет» только подсвечивает строки: текст в буфере от неё
+      // не зависит, поэтому переключаем класс, не пересобирая вывод.
+      function applyColorChoice() {
+        output.classList.toggle('no-color', !colorChk.checked);
+      }
+
+      colorChk.addEventListener('change', applyColorChoice);
+      applyColorChoice();
 
       function sync(from, to) {
         if (syncing) {
@@ -332,11 +446,16 @@
       input.addEventListener('scroll', () => sync(input, output));
       output.addEventListener('scroll', () => sync(output, input));
 
-      // [PN] Номера пересчитываются и при вводе, и при вставке списка.
-      input.addEventListener('input', () => paintGutter(input));
+      // [PN] Номера пересчитываются и при вводе, и при вставке списка. Вместе
+      // с ними обновляем подсветку: браузер может восстановить текст сам.
+      input.addEventListener('input', () => {
+        paintGutter(input);
+        renderMarks();
+      });
 
       paintGutter(input);
       paintGutter(output);
+      renderMarks();
     });
   </script>
 
@@ -407,6 +526,46 @@
       border-color: var(--accent);
     }
 
+    /* [PN] Подсветка плохих символов. Шрифт, отступы и межстрочный интервал -
+       ровно как у textarea, иначе слой разъедется с настоящим текстом и кареткой.
+       Правый отступ оставляет место полосе прокрутки. */
+    .gender-mark {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding-right: 16px;
+      box-sizing: border-box;
+      border: 1px solid transparent;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .gender-mark-inner {
+      padding: 12px 12px 12px 54px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre;
+      color: var(--text);
+      will-change: transform;
+    }
+
+    /* [PN] Прозрачный текст включаем только из скрипта: без него поле осталось
+       бы пустым на вид, если скрипт не выполнился. */
+    #text-input.marked {
+      color: transparent;
+      caret-color: var(--text);
+    }
+
+    /* [PN] Подчёркивание нужно для символов, которые иначе не разглядеть:
+       пробел, неразрывный пробел, невидимки. */
+    .bad-char {
+      color: var(--gender-invalid);
+      text-decoration: underline;
+    }
+
     /* [PN] Двигаем только этот слой. Если трансформировать сам .gender-gutter,
        он вместе с рамкой и обрезкой уезжает из поля и налезает на страницу. */
     .gender-gutter-inner {
@@ -447,14 +606,64 @@
       border-color: var(--accent);
     }
 
-    #text-input::placeholder,
-    #output::placeholder {
+    #text-input::placeholder {
+      color: var(--input_tip);
+    }
+
+    /* [PN] У div нет placeholder: заглушку пустого поля рисуем сами. */
+    #output:empty::before {
+      content: '—';
       color: var(--input_tip);
     }
 
     #output {
       color: var(--muted);
       cursor: default;
+    }
+
+    /* [PN] Бледные оттенки хорошо читаются на тёмной теме; на светлой такой же
+       бледный текст пропадал бы, поэтому там те же тона, но плотнее. */
+    :root {
+      --gender-male: #a9d6ff;
+      --gender-female: #ffb3ce;
+      --gender-invalid: #ff7070;
+      --gender-invalid-bg: rgba(255, 112, 112, 0.14);
+    }
+
+    html.light-theme {
+      --gender-male: #2b7fb8;
+      --gender-female: #cf4b7c;
+      --gender-invalid: #c62828;
+      --gender-invalid-bg: rgba(198, 40, 40, 0.10);
+    }
+
+    /* [PN] Строка пола - ровно одна строка текста: пустая строка не должна
+       схлопываться в ноль, иначе номера слева разъедутся. */
+    .gender-line {
+      min-height: 21px;
+      min-height: 1lh;
+    }
+
+    .gender-line.male {
+      color: var(--gender-male);
+    }
+
+    .gender-line.female {
+      color: var(--gender-female);
+    }
+
+    /* [PN] Галочка «Цвет» снята - возвращаем прежний серый. */
+    #output.no-color .gender-line {
+      color: var(--muted);
+    }
+
+    /* [PN] Строка с недопустимыми символами красная в любом режиме: это сигнал
+       об ошибке, а не цвет пола, поэтому правило идёт последним. Подложка нужна,
+       чтобы красное не путалось с розовым «Женский», особенно на светлой теме. */
+    .gender-line.invalid,
+    #output.no-color .gender-line.invalid {
+      color: var(--gender-invalid);
+      background: var(--gender-invalid-bg);
     }
 
     /* [PN] Полоса прокрутки внутри поля. В styles.css задан scrollbar-color,
