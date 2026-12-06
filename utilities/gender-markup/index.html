@@ -74,11 +74,17 @@
       <button id="gender-apply-btn" onclick="applyGender()">Определить</button>
       <button id="gender-copy-btn" onclick="copyResult()" disabled>Скопировать</button>
       <button id="gender-clear-btn" onclick="clearAll()">Очистить</button>
-      <!-- [PN] Подсветка только для глаза: на вывод и на буфер обмена не влияет. -->
-      <label class="option-label" title="Подсветить пол цветом">
-        <input type="checkbox" id="gender-color-chk" checked>Цвет
-      </label>
       <span class="status" id="status-msg"></span>
+    </div>
+
+    <!-- [PN] Настройки отдельной строкой под кнопками: обе галочки влияют только на вид. -->
+    <div class="gender-options">
+      <label class="option-label" title="Мужской - голубым, женский - розовым">
+        <input type="checkbox" id="gender-color-chk" checked>Различные цвета
+      </label>
+      <label class="option-label" title="Красным - всё, чего в имени быть не может">
+        <input type="checkbox" id="gender-check-chk" checked>Проверять недопустимые символы
+      </label>
     </div>
   </section>
   </div>
@@ -289,20 +295,23 @@
     // использует столбец пола, чтобы красными стали ровно те же строки.
     function renderMarks() {
       const input = document.getElementById('text-input');
+      const checked = document.getElementById('gender-check-chk').checked;
       const inner = document.getElementById('mark-input-inner');
       const lines = input.value.split(/\r?\n/);
       const fragment = document.createDocumentFragment();
       const badFlags = [];
 
       lines.forEach((line, index) => {
-        badFlags.push(appendMarked(fragment, line));
+        badFlags.push(checked && appendMarked(fragment, line));
         if (index < lines.length - 1) {
           fragment.append('\n');
         }
       });
 
+      // [PN] Выключенная проверка оставляет поле обычным: слой пуст,
+      // а текст снова рисует сама textarea.
       inner.replaceChildren(fragment);
-      input.classList.add('marked');
+      input.classList.toggle('marked', checked);
       moveGutter(input);
       return badFlags;
     }
@@ -429,6 +438,11 @@
       }
 
       colorChk.addEventListener('change', applyColorChoice);
+
+      // [PN] Галочка проверки символов перерисовывает подсветку: снятая,
+      // она убирает красные символы и красные строки в столбце пола.
+      const checkChk = document.getElementById('gender-check-chk');
+      checkChk.addEventListener('change', renderMarks);
       applyColorChoice();
 
       function sync(from, to) {
@@ -557,6 +571,12 @@
     #text-input.marked {
       color: transparent;
       caret-color: var(--text);
+    }
+
+    /* [PN] Пока проверка выключена, слой ничего не рисует,
+       даже если из него сейчас убраны дети.
+    #text-input:not(.marked) ~ .gender-mark {
+      display: none;
     }
 
     /* [PN] Подчёркивание нужно для символов, которые иначе не разглядеть:
@@ -688,6 +708,15 @@
        Центр правой колонки = 60% левой + зазор 16px → 80% + 8px.
        Включается только на широком окне: на средней ширине подпись наехала бы
        на кнопки, там она остаётся в потоке, сразу за ними. */
+    /* [PN] Галочки отдельной строкой под кнопками, с переносом на узком окне. */
+    .gender-options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 20px;
+      margin-top: 12px;
+    }
+
     @media (min-width: 900px) {
       .gender-button-row .status {
         position: absolute;
