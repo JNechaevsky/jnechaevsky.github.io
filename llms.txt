@@ -26,19 +26,30 @@
 
 A collection of MIT-licensed, client-side web tools by Polina "Aura" N. and Julia Nechaevskaya. All of them run entirely in the browser: files are never uploaded to a server, and nothing is installed.
 
+### Documents & images
+
+- [DOCX Unprotector](https://jnechaevsky.github.io/utilities/docx-unprotector/) removes editing restrictions from .docx files, including password protection.
+- [Image and PDF Compressor](https://jnechaevsky.github.io/utilities/image-compressor/) reduces the file size of PNG, JPG, and PDF files.
+- [PDF Splitter & Merger](https://jnechaevsky.github.io/utilities/pdf-splitter/) splits a PDF into JPG pages packed in a ZIP, merges PNG/JPG images into a single PDF, or merges several PDFs into one.
+
+### Numbers & everyday stuff
+
+- [Countdown Timer](https://jnechaevsky.github.io/utilities/timer/) sets a countdown, starts or pauses it, and adjusts the time with presets or manual input.
+- [Deposit Calculator](https://jnechaevsky.github.io/utilities/calc-deposits/) estimates returns on ruble-denominated deposits from principal amount, interest rate, and term.
+- [Proportion Solver](https://jnechaevsky.github.io/utilities/prop-solver/) calculates the unknown value in a proportion A/B = C/D when the other three are known.
+
+### Programming & colors
+
 - [Allman Formatter](https://jnechaevsky.github.io/utilities/allman-4-spaces/) reformats source code into Allman brace style with 4-space indentation.
 - [Bit Shift Calculator](https://jnechaevsky.github.io/utilities/bit-shift/) shifts decimal, hexadecimal, or binary integer values left and right.
 - [Color Blender](https://jnechaevsky.github.io/utilities/color-blender/) mixes two colors into a stepped gradient of HEX values, editable in RGB or HSL.
-- [Countdown Timer](https://jnechaevsky.github.io/utilities/timer/) sets a countdown, starts or pauses it, and adjusts the time with presets or manual input.
-- [Deposit Calculator](https://jnechaevsky.github.io/utilities/calc-deposits/) estimates returns on ruble-denominated deposits from principal amount, interest rate, and term.
-- [DOCX Unprotector](https://jnechaevsky.github.io/utilities/docx-unprotector/) removes editing restrictions from .docx files, including password protection.
-- [Gender Markup for Names](https://jnechaevsky.github.io/utilities/gender-markup/) detects and tags gender in full-name lists, covering names common across the former USSR.
 - [Hex / Dec Converter](https://jnechaevsky.github.io/utilities/hex-to-dec/) converts hexadecimal values to decimal and back.
-- [Image and PDF Compressor](https://jnechaevsky.github.io/utilities/image-compressor/) reduces the file size of PNG, JPG, and PDF files.
-- [Non-Cyrillic Checker](https://jnechaevsky.github.io/utilities/noncyr-check/) highlights and fixes Latin letters mixed into Russian full-name lists, ensuring clean Cyrillic-only formatting.
 - [Password Generator](https://jnechaevsky.github.io/utilities/password-generator/) generates password variants with configurable length, character sets, and optional unique characters.
-- [PDF Splitter & Merger](https://jnechaevsky.github.io/utilities/pdf-splitter/) splits a PDF into JPG pages packed in a ZIP, merges PNG/JPG images into a single PDF, or merges several PDFs into one.
-- [Proportion Solver](https://jnechaevsky.github.io/utilities/prop-solver/) calculates the unknown value in a proportion A/B = C/D when the other three are known.
+
+### Texts & lists
+
+- [Gender Markup for Names](https://jnechaevsky.github.io/utilities/gender-markup/) detects and tags gender in full-name lists, covering names common across the former USSR.
+- [Non-Cyrillic Checker](https://jnechaevsky.github.io/utilities/noncyr-check/) highlights and fixes Latin letters mixed into Russian full-name lists, ensuring clean Cyrillic-only formatting.
 
 ## Optional
 
