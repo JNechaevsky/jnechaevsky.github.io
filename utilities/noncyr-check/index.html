@@ -1,134 +1,339 @@
+<!--
+  MIT License
+
+  Copyright (c) 2026 Polina "Aura" N.
+  Copyright (c) 2026 Julia Nechaevskaya
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Проверка кириллического текста</title>
+  <title>Проверка на некириллические символы</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- Modern, minimal CSS -->
-  <link rel="stylesheet" href="../../assets/css/styles.css">  
+  <link rel="stylesheet" href="../../assets/css/styles.css">
 
   <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
 
   <!-- Theme Toggle Script (must be in head to prevent FOUC) -->
   <script src="../../assets/js/theme-toggle.js"></script>
 
-
 </head>
 <body>
   <div class="container">
-  <section class="tool-panel">
-    <div class="tool-header">
-      <a class="back-button" href="../../utilities.html#utilities" aria-label="Back" title="Back" onclick="if (history.length > 1) { history.back(); } else { location.href = this.href; } return false;"></a>
-      <h2>Проверка на некириллические символы</h2>
-      <button id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle light/dark theme">🌙</button>
-    </div>
-    <p>
-    <textarea id="text-input" placeholder="Вставьте текст для проверки..."></textarea>
-    <div class="noncyr-button-row">
-      <div class="noncyr-controls">
-        <button id="noncyr-check-btn" onclick="checkText()">Проверить</button>
-        <div class="checkboxes">
-          <label><input type="checkbox" id="allow-punctuation" checked>Разрешить пунктуацию</label>
-          <label><input type="checkbox" id="allow-digits" checked>Разрешить цифры</label>
-        </div>
+    <section class="tool-panel">
+      <div class="tool-header">
+        <a class="back-button" href="../../utilities.html#utilities" aria-label="Back" title="Back" onclick="if (history.length > 1) { history.back(); } else { location.href = this.href; } return false;"></a>
+        <h2>Проверка на некириллические символы</h2>
+        <button id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle light/dark theme">🌙</button>
       </div>
-      <span class="status" id="status-msg"></span>
-    </div>
-    <div id="output" class="output"></div>
-    <button onclick="fixText()" id="fix-btn" style="display:none">Исправить</button>
-    <button onclick="copyText()" id="copy-btn" style="display:none">Скопировать</button>
-    </p>
-  </section>
+
+      <p class="noncyr-hint">Подсвечивает всё, что не относится к русским буквам: латиницу, другие алфавиты, эмодзи и скрытые символы. Спецсимволы и цифры можно разрешить галочками.</p>
+
+      <textarea id="text-input" placeholder="Вставьте текст для проверки..." spellcheck="false"></textarea>
+
+      <div class="noncyr-button-row">
+        <div class="noncyr-controls">
+          <button id="noncyr-check-btn" type="button">Проверить</button>
+          <button id="noncyr-clear-btn" type="button">Очистить</button>
+          <div class="options-row">
+            <label class="option-label" title="Разрешить пунктуацию и знаки:&#10;. , ; : ! ? @ # &amp; * ( ) [ ] { } « » „ “ ” ‘ ’&#10;- – — … § № % ° © ® ™ + = &lt; &gt; / \ | ~ ^&#10;валюты: $ € ₽ £ ¥">
+              <input type="checkbox" id="allow-specials" checked>Разрешить спецсимволы
+            </label>
+            <label class="option-label" title="Разрешить цифры 0 1 2 3 4 5 6 7 8 9">
+              <input type="checkbox" id="allow-digits" checked>Разрешить цифры
+            </label>
+          </div>
+        </div>
+        <span class="status" id="status-msg" aria-live="polite"></span>
+      </div>
+
+      <div id="output" class="output"></div>
+
+      <div class="noncyr-actions">
+        <button id="fix-btn" type="button">Исправить</button>
+        <button id="copy-btn" type="button">Скопировать</button>
+      </div>
+    </section>
   </div>
 
   <script>
+    // Latin letters that look exactly like Cyrillic ones and can be replaced safely.
     const fixMap = {
       'A': 'А', 'B': 'В', 'E': 'Е', 'K': 'К', 'M': 'М', 'H': 'Н', 'O': 'О', 'P': 'Р', 'C': 'С', 'T': 'Т', 'Y': 'У', 'X': 'Х',
       'a': 'а', 'e': 'е', 'o': 'о', 'c': 'с', 'p': 'р', 'x': 'х'
     };
 
-    function isCyrillicChar(char, allowPunctuation, allowDigits) {
-      const baseRegex = /[А-Яа-яЁё \t]/;
-      const punctRegex = /[.,;:!?()\-\—]/;
-      const digitRegex = /[0-9]/;
+    // Punctuation, math/currency and modifier symbols come from Unicode categories:
+    // \p{P} (.,;:!?@#«»„“—–…), \p{Sm} and \p{Sc} (+ = $ € ₽), \p{Sk} (^ ` ¨); emoji (\p{So}) stay flagged.
+    // № © ® ™ ° ′ ″ live in \p{So}, so they are listed explicitly as ordinary Russian typography.
+    // Russian letters only: І, Ї, Є, Ђ, Ў and the rest of Cyrillic stay flagged as well.
+    const CYRILLIC = /[А-ЯЁа-яё]/u;
+    const SPECIAL = /[\p{P}\p{Sm}\p{Sc}\p{Sk}\u00A9\u00AE\u2116\u2122\u00B0\u2032\u2033]/u;
+    const DIGIT = /[0-9]/u;
+    const SPACE = /\s/u;
+    const COMBINING = /\p{M}/u;
+    const INVISIBLE = /\p{Cf}/u;
 
-      return baseRegex.test(char)
-        || (allowPunctuation && punctRegex.test(char))
-        || (allowDigits && digitRegex.test(char));
+    const textInput = document.getElementById('text-input');
+    const output = document.getElementById('output');
+    const statusMsg = document.getElementById('status-msg');
+    const fixBtn = document.getElementById('fix-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const clearBtn = document.getElementById('noncyr-clear-btn');
+
+    function isAllowedChar(char, allowSpecials, allowDigits)
+    {
+      return CYRILLIC.test(char)
+        || SPACE.test(char)
+        || COMBINING.test(char)
+        || (allowSpecials && SPECIAL.test(char))
+        || (allowDigits && DIGIT.test(char));
     }
 
-    function checkText() {
-      const allowPunctuation = document.getElementById('allow-punctuation').checked;
-      const allowDigits = document.getElementById('allow-digits').checked;
+    // Invisible characters are shown as code points, otherwise they look like blanks.
+    function describeChar(char)
+    {
+      const code = char.codePointAt(0);
+      const invisible = INVISIBLE.test(char) || char === '\u00ad';
 
-      const input = document.getElementById('text-input').value;
-      const lines = input.split(/\r?\n/);
-      const output = document.getElementById('output');
-      const status = document.getElementById('status-msg');
-      output.innerHTML = '';
-      status.textContent = '';
-      status.className = 'status';
+      return invisible ? `U+${code.toString(16).toUpperCase().padStart(4, '0')}` : char;
+    }
 
-      let globalHasErrors = false;
+    function plural(count, one, few, many)
+    {
+      const mod10 = count % 10;
+      const mod100 = count % 100;
 
-      lines.forEach((line) => {
-        const div = document.createElement('div');
-        let lineHTML = '';
-        let lineHasErrors = false;
+      if (mod10 === 1 && mod100 !== 11)
+      {
+        return one;
+      }
 
-        for (const char of line) {
-          if (isCyrillicChar(char, allowPunctuation, allowDigits) || char === '') {
-            lineHTML += char;
-          } else {
-            lineHTML += `<span class="bad-char">${char}</span>`;
-            lineHasErrors = true;
-          }
-        }
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+      {
+        return few;
+      }
 
-        if (lineHasErrors) globalHasErrors = true;
-        div.innerHTML = lineHTML;
-        div.className = lineHasErrors ? 'line-bad' : 'line-ok';
-        output.appendChild(div);
-      });
+      return many;
+    }
 
-      const fixBtn = document.getElementById('fix-btn');
-      const copyBtn = document.getElementById('copy-btn');
-      fixBtn.style.display = globalHasErrors ? 'inline-block' : 'none';
-      copyBtn.style.display = globalHasErrors ? 'none' : 'inline-block';
+    function setStatus(message, tone = '')
+    {
+      statusMsg.textContent = message;
+      statusMsg.className = 'status';
 
-      if (!globalHasErrors) {
-        status.textContent = 'Ошибок не найдено';
-      } else {
-        status.textContent = 'Обнаружены ошибки';
-        status.classList.add('error');
+      if (tone)
+      {
+        statusMsg.classList.add(tone);
       }
     }
 
-    function fixText() {
-      let input = document.getElementById('text-input').value;
-      input = input.split('').map(char => fixMap[char] || char).join('');
-      document.getElementById('text-input').value = input;
-      document.getElementById('fix-btn').style.display = 'none';
-      document.getElementById('copy-btn').style.display = 'inline-block';
+    function setActions(hasErrors)
+    {
+      fixBtn.style.display = hasErrors ? 'inline-block' : 'none';
+      copyBtn.style.display = hasErrors ? 'none' : 'inline-block';
+    }
+
+    function checkText()
+    {
+      const allowSpecials = document.getElementById('allow-specials').checked;
+      const allowDigits = document.getElementById('allow-digits').checked;
+      const text = textInput.value;
+
+      output.textContent = '';
+      setStatus('');
+
+      if (!text.trim())
+      {
+        setStatus('Вставьте текст для проверки', 'warning');
+        fixBtn.style.display = 'none';
+        copyBtn.style.display = 'none';
+        return;
+      }
+
+      const lines = text.split(/\r?\n/);
+
+      let totalBad = 0;
+      let badLines = 0;
+
+      lines.forEach((line) =>
+      {
+        const row = document.createElement('div');
+        let lineHasErrors = false;
+
+        row.className = 'line-ok';
+
+        for (const char of line)
+        {
+          if (isAllowedChar(char, allowSpecials, allowDigits))
+          {
+            row.appendChild(document.createTextNode(char));
+            continue;
+          }
+
+          const mark = document.createElement('span');
+
+          mark.className = 'bad-char';
+          mark.textContent = char;
+
+          if (INVISIBLE.test(char) || char === '\u00ad')
+          {
+            mark.title = describeChar(char);
+          }
+
+          row.appendChild(mark);
+
+          lineHasErrors = true;
+          totalBad++;
+        }
+
+        if (lineHasErrors)
+        {
+          row.className = 'line-bad';
+          badLines++;
+        }
+
+        output.appendChild(row);
+      });
+
+      if (totalBad === 0)
+      {
+        setStatus('Ошибок не найдено');
+        setActions(false);
+        return;
+      }
+
+      setStatus(`Найдено ${totalBad} ${plural(totalBad, 'символ', 'символа', 'символов')} в ${badLines} ${plural(badLines, 'строке', 'строках', 'строках')}`, 'error');
+      setActions(true);
+    }
+
+    function fixText()
+    {
+      let text = textInput.value;
+
+      text = text.split('').map((char) => fixMap[char] || char).join('');
+      textInput.value = text;
+
+      copyBtn.style.display = 'inline-block';
+      fixBtn.style.display = 'none';
       checkText();
     }
 
-    function copyText() {
-      const input = document.getElementById('text-input').value;
-      const btn = document.getElementById('copy-btn');
-      const prev = btn.textContent;
+    async function copyText()
+    {
+      const text = textInput.value;
+      const previous = copyBtn.textContent;
 
-      btn.style.minWidth = `${btn.offsetWidth}px`;
-      navigator.clipboard.writeText(input).then(() => {
-        btn.textContent = 'Скопировано!';
-        btn.style.background = '#2e7d32';
-        setTimeout(() => {
-          btn.textContent = prev;
-          btn.style.background = '';
-        }, 1200);
-      });
+      copyBtn.style.minWidth = `${copyBtn.offsetWidth}px`;
+
+      try
+      {
+        await navigator.clipboard.writeText(text);
+      }
+      catch (error)
+      {
+        if (!copyFallback(text))
+        {
+          copyBtn.textContent = 'Не удалось';
+          setTimeout(() => { copyBtn.textContent = previous; }, 1200);
+          return;
+        }
+      }
+
+      copyBtn.textContent = 'Скопировано!';
+      copyBtn.style.background = '#2e7d32';
+
+      setTimeout(() =>
+      {
+        copyBtn.textContent = previous;
+        copyBtn.style.background = '';
+        copyBtn.style.minWidth = '';
+      }, 1200);
     }
+
+    // Clipboard API is unavailable outside secure contexts, so keep an old-fashioned path.
+    function copyFallback(text)
+    {
+      const area = document.createElement('textarea');
+
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+
+      let copied = false;
+
+      try
+      {
+        copied = document.execCommand('copy');
+      }
+      catch (error)
+      {
+        copied = false;
+      }
+
+      area.remove();
+
+      return copied;
+    }
+
+    function clearAll()
+    {
+      textInput.value = '';
+      output.textContent = '';
+      fixBtn.style.display = 'none';
+      copyBtn.style.display = 'none';
+      setStatus('');
+      textInput.focus();
+    }
+
+    document.getElementById('noncyr-check-btn').addEventListener('click', checkText);
+    clearBtn.addEventListener('click', clearAll);
+    fixBtn.addEventListener('click', fixText);
+    copyBtn.addEventListener('click', copyText);
+
+    ['allow-specials', 'allow-digits'].forEach((id) =>
+    {
+      document.getElementById(id).addEventListener('change', () =>
+      {
+        if (output.childElementCount > 0)
+        {
+          checkText();
+        }
+      });
+    });
+
+    textInput.addEventListener('keydown', (event) =>
+    {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey))
+      {
+        event.preventDefault();
+        checkText();
+      }
+    });
   </script>
 
   <!-- Save selected theme -->

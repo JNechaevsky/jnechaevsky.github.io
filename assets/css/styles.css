@@ -1625,20 +1625,8 @@ input[type="file"] {
     color: var(--input_tip);
 }
 
-.checkboxes {
-    display: flex;
-    gap: 24px;
-    margin-left: 10px;
-    align-items: center;
-}
-
-.checkboxes label {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
 #noncyr-check-btn,
+#noncyr-clear-btn,
 #fix-btn,
 #copy-btn {
     padding: 12px 20px;
@@ -1655,6 +1643,7 @@ input[type="file"] {
 }
 
 #noncyr-check-btn:hover,
+#noncyr-clear-btn:hover,
 #fix-btn:hover,
 #copy-btn:hover {
     background: var(--accent-hover);
@@ -1668,6 +1657,10 @@ input[type="file"] {
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
+}
+
+.output:empty {
+    display: none;
 }
 
 #fix-btn,
@@ -1685,12 +1678,17 @@ input[type="file"] {
 }
 
 .line-bad {
-    color: #e53935;
+    color: var(--text);
 }
 
-.bad-char {
-    text-decoration: underline;
+.output .bad-char {
+    background: rgba(229, 57, 53, 0.15);
+    border-radius: 3px;
     color: #e53935;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-style: wavy;
+    text-underline-offset: 2px;
 }
 
 .noncyr-button-row {
@@ -1703,9 +1701,21 @@ input[type="file"] {
 }
 
 .noncyr-controls {
+    flex-wrap: wrap;
     display: flex;
     align-items: center;
     gap: 12px;
+}
+
+.noncyr-hint {
+    color: var(--muted);
+    margin: 0;
+}
+
+.noncyr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 
 /* ==========================================================================

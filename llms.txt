@@ -49,7 +49,7 @@ A collection of MIT-licensed, client-side web tools by Polina "Aura" N. and Juli
 ### Texts & lists
 
 - [Gender Markup for Names](https://jnechaevsky.github.io/utilities/gender-markup/) detects and tags gender in full-name lists, covering names common across the former USSR.
-- [Non-Cyrillic Checker](https://jnechaevsky.github.io/utilities/noncyr-check/) highlights and fixes Latin letters mixed into Russian full-name lists, ensuring clean Cyrillic-only formatting.
+- [Non-Cyrillic Checker](https://jnechaevsky.github.io/utilities/noncyr-check/) highlights every character that is not a Russian letter, with optional allowances for special characters and digits.
 
 ## Optional
 
